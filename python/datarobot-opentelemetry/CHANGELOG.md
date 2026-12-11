@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- Compatibility with `opentelemetry-sdk` >= 1.46 / `opentelemetry-instrumentation` >=
+  0.67b0: `ProxyLoggerProvider` moved to `opentelemetry.logs._internal` and
+  `LoggingHandler` was removed from `opentelemetry.sdk._logs` (the
+  `opentelemetry-instrumentation-logging` handler is now the only log export handler).
+  `configure()` and the FastAPI `OTel` manager now handle both the old and new layouts.
+
 ## [0.4.1] - 2026-08-28
 
 ### Added

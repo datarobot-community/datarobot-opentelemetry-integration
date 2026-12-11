@@ -23,7 +23,6 @@ from opentelemetry.instrumentation.logging import LoggingInstrumentor
 from opentelemetry.instrumentation.logging.handler import (
     LoggingHandler as InstrumentationLoggingHandler,
 )
-from opentelemetry.sdk._logs import LoggingHandler
 
 from datarobot_opentelemetry.enums import EntityType
 from datarobot_opentelemetry.integrations.configuration import ConfigureResult
@@ -137,9 +136,7 @@ def reset_otel_singleton(monkeypatch: pytest.MonkeyPatch):
     for handler in [
         h
         for h in root_logger.handlers
-        if isinstance(
-            h, (LoggingHandler, InstrumentationLoggingHandler, _SafeLoggingHandler)
-        )
+        if isinstance(h, (InstrumentationLoggingHandler, _SafeLoggingHandler))
     ]:
         root_logger.removeHandler(handler)
 
@@ -282,7 +279,9 @@ def test_configure_replaces_plain_logging_handler_with_redacting(
     root logger would export log records verbatim. OTel.configure() must swap it for a
     redacting one so nothing bypasses redaction."""
     root_logger = logging.getLogger()
-    plain_handler = LoggingHandler(logger_provider=_logs.get_logger_provider())
+    plain_handler = InstrumentationLoggingHandler(
+        logger_provider=_logs.get_logger_provider()
+    )
     root_logger.addHandler(plain_handler)
     try:
         monkeypatch.setattr(
@@ -309,7 +308,7 @@ def test_configure_replaces_plain_logging_handler_with_redacting(
         for handler in [
             h
             for h in root_logger.handlers
-            if isinstance(h, (LoggingHandler, _SafeLoggingHandler))
+            if isinstance(h, (InstrumentationLoggingHandler, _SafeLoggingHandler))
         ]:
             root_logger.removeHandler(handler)
 
@@ -335,9 +334,7 @@ def test_configure_end_to_end_leaves_only_the_safe_handler(
 
     root_logger = logging.getLogger()
     export_handlers = [
-        h
-        for h in root_logger.handlers
-        if isinstance(h, (LoggingHandler, InstrumentationLoggingHandler))
+        h for h in root_logger.handlers if isinstance(h, InstrumentationLoggingHandler)
     ]
     assert export_handlers == [
         h for h in export_handlers if isinstance(h, _SafeLoggingHandler)
@@ -360,7 +357,7 @@ def test_safe_logging_handler_redacts_exported_attributes() -> None:
     )
     record.api_key = "super-secret"
 
-    attributes = _SafeLoggingHandler._get_attributes(record)
+    attributes, _event_name = _SafeLoggingHandler()._get_attributes(record)
 
     assert attributes["api_key"] == "[REDACTED]"
 
@@ -385,7 +382,7 @@ def test_safe_logging_handler_redacts_secret_embedded_in_exception_message() -> 
             exc_info=sys.exc_info(),
         )
 
-    attributes = _SafeLoggingHandler._get_attributes(record)
+    attributes, _event_name = _SafeLoggingHandler()._get_attributes(record)
 
     assert "super-secret-token" not in attributes["exception.message"]
     assert "super-secret-token" not in attributes["exception.stacktrace"]

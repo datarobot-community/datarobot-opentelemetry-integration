@@ -50,8 +50,18 @@ from opentelemetry._logs import get_logger_provider
 from opentelemetry.instrumentation.logging.handler import (
     LoggingHandler as _InstrumentationLoggingHandler,
 )
-from opentelemetry.sdk._logs import LoggingHandler as _SDKLoggingHandler
 from opentelemetry.trace import Span
+
+try:
+    # opentelemetry-sdk < 1.46 shipped its own LoggingHandler; 1.46 removed it in
+    # favor of the opentelemetry-instrumentation-logging one. Keep recognizing the
+    # SDK class on older versions so its handler still gets swapped for the
+    # redacting one.
+    from opentelemetry.sdk._logs import (  # type: ignore[attr-defined,unused-ignore]
+        LoggingHandler as _SDKLoggingHandler,
+    )
+except ImportError:
+    _SDKLoggingHandler = _InstrumentationLoggingHandler
 
 from datarobot_opentelemetry.enums import EntityType
 from datarobot_opentelemetry.integrations.configuration import ConfigureResult
@@ -115,7 +125,7 @@ class OTelConfig(Protocol):
     otel_sdk_disabled: bool
 
 
-class _SafeLoggingHandler(_SDKLoggingHandler):
+class _SafeLoggingHandler(_InstrumentationLoggingHandler):
     """LoggingHandler with ContextVar recursion guard and redacted export attributes.
 
     Backport of opentelemetry-python-contrib #4302, plus: `LoggingHandler._translate()`
@@ -125,10 +135,15 @@ class _SafeLoggingHandler(_SDKLoggingHandler):
     backend. Override `_get_attributes` to redact those too.
     """
 
-    @staticmethod
-    def _get_attributes(record: logging.LogRecord) -> dict[str, Any]:
-        attributes = _SDKLoggingHandler._get_attributes(record)
-        return redact_attributes(dict(attributes or {}))
+    def _get_attributes(self, record: logging.LogRecord) -> Any:
+        # Mirror the base return shape: opentelemetry-instrumentation-logging
+        # >= 0.65b0 returns an (attributes, event_name) tuple, older versions
+        # return only the attributes mapping.
+        result = super()._get_attributes(record)
+        if isinstance(result, tuple):
+            attributes, event_name = result
+            return redact_attributes(dict(attributes or {})), event_name
+        return redact_attributes(dict(result or {}))
 
     def emit(self, record: logging.LogRecord) -> None:
         if _otel_handler_active.get():
@@ -221,9 +236,10 @@ def _replace_export_handler_with_redacting(log_level: int) -> None:
 
     `configure()` calls `LoggingInstrumentor().instrument(logger_provider=..., ...)`, which by
     default attaches its own `opentelemetry.instrumentation.logging.handler.LoggingHandler` to
-    the root logger - a separate class from `opentelemetry.sdk._logs.LoggingHandler` (not a
-    subclass of it), so a check against only one of them misses the other. Either would export
-    log records verbatim, including anything sensitive in `extra` fields. Swap whichever is
+    the root logger - a separate class from the `opentelemetry.sdk._logs.LoggingHandler` that
+    existed on opentelemetry-sdk < 1.46 (not a subclass of it), so a check against only one
+    of them misses the other. Either would export log records verbatim, including anything
+    sensitive in `extra` fields. Swap whichever is
     attached for `_SafeLoggingHandler` wrapped in `RedactingFormatter` so nothing bypasses
     redaction, while still reusing the LoggerProvider/exporter `configure()` already built.
     """
@@ -385,7 +401,7 @@ class OTel:
         """
         if RequestsInstrumentor is not None:
             try:
-                RequestsInstrumentor().instrument()
+                RequestsInstrumentor().instrument()  # type: ignore[no-untyped-call]
                 logger.info("Auto-instrumentation enabled for requests library")
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"Failed to setup requests auto-instrumentation: {e}")
@@ -397,14 +413,14 @@ class OTel:
 
         if HTTPXClientInstrumentor is not None:
             try:
-                HTTPXClientInstrumentor().instrument()
+                HTTPXClientInstrumentor().instrument()  # type: ignore[no-untyped-call]
                 logger.info("Auto-instrumentation enabled for httpx library")
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"Failed to setup httpx auto-instrumentation: {e}")
 
         if SQLAlchemyInstrumentor is not None:
             try:
-                SQLAlchemyInstrumentor().instrument()
+                SQLAlchemyInstrumentor().instrument()  # type: ignore[no-untyped-call]
                 logger.info("Auto-instrumentation enabled for SQLAlchemy")
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"Failed to setup SQLAlchemy auto-instrumentation: {e}")
