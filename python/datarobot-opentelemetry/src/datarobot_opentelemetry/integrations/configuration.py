@@ -77,9 +77,17 @@ def configure(
             metrics,
             trace,
         )
-        from opentelemetry._logs._internal import (
-            ProxyLoggerProvider,
-        )
+
+        try:
+            from opentelemetry._logs._internal import (
+                ProxyLoggerProvider,
+            )
+        except ModuleNotFoundError:
+            # opentelemetry >= 1.46 moved the logs API internals from
+            # opentelemetry._logs to opentelemetry.logs.
+            from opentelemetry.logs._internal import (
+                ProxyLoggerProvider,
+            )
         from opentelemetry.exporter.otlp.proto.http._log_exporter import (
             OTLPLogExporter,
         )
@@ -279,7 +287,7 @@ def configure(
             configured_logger_provider.add_log_record_processor(
                 BatchLogRecordProcessor(log_exporter)
             )
-            LoggingInstrumentor().instrument(
+            LoggingInstrumentor().instrument(  # type: ignore[no-untyped-call]
                 logger_provider=configured_logger_provider, log_level=log_level
             )
             _logs.set_logger_provider(configured_logger_provider)
