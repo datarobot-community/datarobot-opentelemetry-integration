@@ -401,7 +401,7 @@ class OTel:
         """
         if RequestsInstrumentor is not None:
             try:
-                RequestsInstrumentor().instrument()  # type: ignore[no-untyped-call]
+                RequestsInstrumentor().instrument()  # type: ignore[no-untyped-call,unused-ignore]
                 logger.info("Auto-instrumentation enabled for requests library")
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"Failed to setup requests auto-instrumentation: {e}")
@@ -413,14 +413,14 @@ class OTel:
 
         if HTTPXClientInstrumentor is not None:
             try:
-                HTTPXClientInstrumentor().instrument()  # type: ignore[no-untyped-call]
+                HTTPXClientInstrumentor().instrument()  # type: ignore[no-untyped-call,unused-ignore]
                 logger.info("Auto-instrumentation enabled for httpx library")
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"Failed to setup httpx auto-instrumentation: {e}")
 
         if SQLAlchemyInstrumentor is not None:
             try:
-                SQLAlchemyInstrumentor().instrument()  # type: ignore[no-untyped-call]
+                SQLAlchemyInstrumentor().instrument()  # type: ignore[no-untyped-call,unused-ignore]
                 logger.info("Auto-instrumentation enabled for SQLAlchemy")
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"Failed to setup SQLAlchemy auto-instrumentation: {e}")
