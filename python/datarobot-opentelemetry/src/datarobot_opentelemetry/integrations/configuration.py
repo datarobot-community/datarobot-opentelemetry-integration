@@ -287,7 +287,7 @@ def configure(
             configured_logger_provider.add_log_record_processor(
                 BatchLogRecordProcessor(log_exporter)
             )
-            LoggingInstrumentor().instrument(  # type: ignore[no-untyped-call]
+            LoggingInstrumentor().instrument(  # type: ignore[no-untyped-call,unused-ignore]
                 logger_provider=configured_logger_provider, log_level=log_level
             )
             _logs.set_logger_provider(configured_logger_provider)
